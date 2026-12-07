@@ -130,7 +130,7 @@ class PerformanceSummarySchema(BaseModel):
     net_profit: float
     moic: float
     twr_total_pct: float
-    cagr_pct: float
+    cagr_pct: float | None = Field(description="Retorno anualizado da cota; nulo em períodos menores que 30 dias.")
     xirr_pct: float | None
     volatility_annual_pct: float
     max_drawdown_pct: float
@@ -164,6 +164,7 @@ class ComparisonChartPointSchema(BaseModel):
 class BacktestRunResponse(BaseModel):
     results: dict[str, StrategyResultSchema]
     comparison_chart: list[ComparisonChartPointSchema]
+    strategy_errors: dict[str, str] = Field(default_factory=dict)
 
 
 class RollingSubWindowSchema(BaseModel):

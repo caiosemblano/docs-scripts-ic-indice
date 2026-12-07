@@ -67,7 +67,7 @@ export interface PerformanceSummary {
   net_profit: number;
   moic: number;
   twr_total_pct: number;
-  cagr_pct: number;
+  cagr_pct: number | null;
   xirr_pct: number | null;
   volatility_annual_pct: number;
   max_drawdown_pct: number;
@@ -134,6 +134,7 @@ export interface ComparisonChartPoint {
 export interface BacktestRunResponse {
   results: Record<string, StrategyResult>;
   comparison_chart: ComparisonChartPoint[];
+  strategy_errors?: Record<string, string>;
 }
 
 export interface RollingSubWindow {

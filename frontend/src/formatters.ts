@@ -28,11 +28,19 @@ export function formatBRLCompact(value: number | null | undefined): string {
 
 export function formatPct(value: number | null | undefined, digits = 2, showPlus = false): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
-  const sign = showPlus && value > 0 ? '+' : '';
-  return `${sign}${value.toLocaleString('pt-BR', {
+  const displayedValue = Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value;
+  const sign = showPlus && displayedValue > 0 ? '+' : '';
+  return `${sign}${displayedValue.toLocaleString('pt-BR', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })}%`;
+}
+
+export function performanceTone(value: number | null | undefined, digits = 2): string {
+  if (value == null || !Number.isFinite(value) || Math.abs(value) < 0.5 * 10 ** -digits) {
+    return 'text-slate-300';
+  }
+  return value > 0 ? 'text-emerald-400' : 'text-rose-400';
 }
 
 export function formatNumber(value: number | null | undefined): string {

@@ -36,6 +36,7 @@ import {
   formatBRLCompact,
   formatDateBR,
   formatPct,
+  performanceTone,
   STRATEGY_LABELS,
 } from './formatters';
 import {
@@ -88,7 +89,6 @@ function StrategySummaryCard({
   summary: PerformanceSummary;
 }) {
   const isAM = strategy === 'acquirers_multiple';
-  const accentText = isAM ? 'text-emerald-400' : 'text-sky-400';
   const accentBadge = isAM
     ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
     : 'bg-sky-500/15 text-sky-300 ring-sky-500/30';
@@ -101,7 +101,9 @@ function StrategySummaryCard({
         </span>
         <span className="text-xs text-slate-400">
           {formatDateBR(summary.start_date)} → {formatDateBR(summary.end_date)} (
-          {summary.elapsed_years.toFixed(1)} anos)
+          {summary.elapsed_days < 365
+            ? `${summary.elapsed_days} ${summary.elapsed_days === 1 ? 'dia' : 'dias'}`
+            : `${summary.elapsed_years.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} anos`})
         </span>
       </div>
 
@@ -119,9 +121,7 @@ function StrategySummaryCard({
         <div>
           <div className="text-[11px] font-medium text-slate-400 uppercase">Lucro Líquido</div>
           <div
-            className={`mt-1 text-lg font-bold ${
-              summary.net_profit >= 0 ? 'text-emerald-400' : 'text-rose-400'
-            }`}
+            className={`mt-1 text-lg font-bold ${performanceTone(summary.net_profit)}`}
           >
             {formatBRL(summary.net_profit)}
           </div>
@@ -132,21 +132,26 @@ function StrategySummaryCard({
 
         <div>
           <div className="text-[11px] font-medium text-slate-400 uppercase">
-            CAGR Cota / TIR (XIRR)
+            {summary.cagr_pct == null ? 'Retorno da Cota (TWR)' : 'CAGR da Cota'}
           </div>
-          <div className={`mt-1 text-lg font-bold ${accentText}`}>
-            {formatPct(summary.cagr_pct, 2, true)}{' '}
-            <span className="text-xs font-normal text-slate-400">a.a.</span>
+          <div className={`mt-1 text-lg font-bold ${performanceTone(summary.cagr_pct ?? summary.twr_total_pct)}`}>
+            {formatPct(summary.cagr_pct ?? summary.twr_total_pct, 2, true)}{' '}
+            <span className="text-xs font-normal text-slate-400">
+              {summary.cagr_pct == null ? 'no período' : 'a.a.'}
+            </span>
           </div>
           <div className="mt-0.5 text-[11px] text-slate-300">
-            TIR: <span className="font-semibold">{formatPct(summary.xirr_pct, 2, true)}</span> · TWR:{' '}
-            {formatPct(summary.twr_total_pct, 1, true)}
+            TIR (a.a.): <span className={`font-semibold ${performanceTone(summary.xirr_pct)}`}>
+              {formatPct(summary.xirr_pct, 2, true)}
+            </span>
+            {summary.cagr_pct != null && <> · TWR no período: {formatPct(summary.twr_total_pct, 1, true)}</>}
+            {summary.cagr_pct == null && <div>CAGR não exibido em períodos menores que 30 dias.</div>}
           </div>
         </div>
 
         <div>
-          <div className="text-[11px] font-medium text-slate-400 uppercase">Risco & Giro</div>
-          <div className="mt-1 text-lg font-bold text-rose-400">
+          <div className="text-[11px] font-medium text-slate-400 uppercase">Drawdown Máximo</div>
+          <div className={`mt-1 text-lg font-bold ${performanceTone(summary.max_drawdown_pct)}`}>
             {formatPct(summary.max_drawdown_pct, 2)}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-400">
@@ -161,40 +166,50 @@ function StrategySummaryCard({
 export default function App() {
   const [form, setForm] = useState<BacktestFormState>(INITIAL_FORM);
   const [dataset, setDataset] = useState<DatasetSummary | null>(null);
-  const [runData, setRunData] = useState<BacktestRunResponse | null>(null);
-  const [multiWindowData, setMultiWindowData] = useState<MultiWindowResponse | null>(null);
-
-  const [loadingRun, setLoadingRun] = useState(false);
-  const [loadingMulti, setLoadingMulti] = useState(false);
+  const [applied, setApplied] = useState<{
+    form: BacktestFormState;
+    endDate: string;
+    run: BacktestRunResponse;
+    matrix: MultiWindowResponse;
+  } | null>(null);
+  const [loadingRun, setLoadingRun] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [refreshingDataset, setRefreshingDataset] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [chartTab, setChartTab] = useState<'equity' | 'twr' | 'drawdown'>('equity');
   const [mainTab, setMainTab] = useState<'multi_window' | 'portfolios' | 'audit'>('multi_window');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [inspectedSubWindow, setInspectedSubWindow] = useState<{
     horizonYears: number;
     sub: RollingSubWindow;
+    run: BacktestRunResponse;
   } | null>(null);
 
-  const executeSimulation = useCallback(async (targetForm: BacktestFormState) => {
+  const executeSimulation = useCallback(async (targetForm: BacktestFormState, maxDate: string) => {
     setError(null);
-    setInspectedSubWindow(null);
     setLoadingRun(true);
-    setLoadingMulti(true);
 
     try {
-      const [singleRes, multiRes] = await Promise.all([
-        runBacktest(targetForm),
-        runMultiWindow(targetForm),
+      const requestForm = { ...targetForm, end_date: targetForm.end_date || maxDate };
+      const [singleRes, multiRes] = await Promise.allSettled([
+        runBacktest(requestForm),
+        runMultiWindow(requestForm),
       ]);
-      setRunData(singleRes);
-      setMultiWindowData(multiRes);
+      if (singleRes.status === 'rejected') throw singleRes.reason;
+      if (multiRes.status === 'rejected') throw multiRes.reason;
+      setApplied({
+        form: targetForm,
+        endDate: requestForm.end_date,
+        run: singleRes.value,
+        matrix: multiRes.value,
+      });
+      setInspectedSubWindow(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro inesperado ao executar simulação.');
     } finally {
       setLoadingRun(false);
-      setLoadingMulti(false);
     }
   }, []);
 
@@ -202,7 +217,6 @@ export default function App() {
     let cancelled = false;
     (async () => {
       setLoadingRun(true);
-      setLoadingMulti(true);
       try {
         const summary = await fetchDatasetSummary(false);
         if (cancelled) return;
@@ -214,12 +228,11 @@ export default function App() {
           end_date: '',
         };
         setForm(initialWithDates);
-        await executeSimulation(initialWithDates);
+        await executeSimulation(initialWithDates, summary.max_date);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Erro ao inicializar aplicação.');
           setLoadingRun(false);
-          setLoadingMulti(false);
         }
       }
     })();
@@ -234,7 +247,12 @@ export default function App() {
     try {
       const summary = await fetchDatasetSummary(true);
       setDataset(summary);
-      await executeSimulation(form);
+      const target = applied?.form ?? {
+        ...INITIAL_FORM,
+        start_date: computeDefaultStartDate(summary.min_date, summary.max_date, 20),
+      };
+      if (!applied) setForm(target);
+      await executeSimulation(target, summary.max_date);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao recarregar base.');
     } finally {
@@ -252,38 +270,42 @@ export default function App() {
   };
 
   const handleInspectRollingSubWindow = (horizonYears: number, sub: RollingSubWindow) => {
+    if (!applied || busy) return;
     setError(null);
-    setInspectedSubWindow({ horizonYears, sub });
-    setLoadingRun(true);
-    runBacktest(form, {
+    setLoadingDetail(true);
+    runBacktest(applied.form, {
       start_date: sub.requested_start_date,
       end_date: sub.requested_end_date,
     })
       .then((res) => {
-        setRunData(res);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const sameResults = Object.entries(sub.strategies).every(([strategy, summary]) => {
+          const actual = res.results[strategy]?.summary;
+          return actual && (Object.keys(summary) as (keyof PerformanceSummary)[])
+            .every((key) => actual[key] === summary[key]);
+        });
+        if (!sameResults) {
+          throw new Error('A curva recalculada não corresponde à matriz. Execute o backtest novamente para atualizar os resultados.');
+        }
+        setInspectedSubWindow({ horizonYears, sub, run: res });
       })
       .catch((err: Error) => setError(err.message))
-      .finally(() => setLoadingRun(false));
+      .finally(() => {
+        setLoadingDetail(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
   };
 
-  const handleRestoreBaseRange = () => {
-    setError(null);
-    setInspectedSubWindow(null);
-    setLoadingRun(true);
-    runBacktest(form)
-      .then((res) => setRunData(res))
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoadingRun(false));
-  };
-
+  const busy = loadingRun || loadingDetail || refreshingDataset;
+  const runData = inspectedSubWindow?.run ?? applied?.run;
+  const dirty = applied !== null && JSON.stringify(form) !== JSON.stringify(applied.form);
+  const strategyErrors = Object.entries(runData?.strategy_errors ?? {});
   const hasAM = Boolean(runData?.results.acquirers_multiple);
   const hasMF = Boolean(runData?.results.magic_formula);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
+      <header className="z-20 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur lg:sticky lg:top-0">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/40">
@@ -324,7 +346,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleRefreshDataset}
-              disabled={refreshingDataset}
+              disabled={busy}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshingDataset ? 'animate-spin' : ''}`} />
@@ -337,12 +359,22 @@ export default function App() {
       <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
         {/* Sidebar Controls */}
         <aside className="space-y-5 lg:col-span-3">
+          <button
+            type="button"
+            className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 lg:hidden"
+            aria-expanded={showMobileFilters}
+            aria-controls="backtest-filters"
+            onClick={() => setShowMobileFilters((v) => !v)}
+          >
+            {showMobileFilters ? 'Ocultar parâmetros' : 'Editar parâmetros'}
+          </button>
           <form
+            id="backtest-filters"
             onSubmit={(e) => {
               e.preventDefault();
-              executeSimulation(form);
+              if (!busy && dataset) void executeSimulation(form, dataset.max_date);
             }}
-            className="space-y-5 rounded-xl border border-slate-800 bg-slate-900/75 p-5"
+            className={`${showMobileFilters ? 'block' : 'hidden'} space-y-5 rounded-xl border border-slate-800 bg-slate-900/75 p-5 lg:block`}
           >
             {/* Estrategias */}
             <div>
@@ -357,6 +389,7 @@ export default function App() {
                     <button
                       key={s}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleStrategy(s)}
                       className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
                         active
@@ -384,8 +417,9 @@ export default function App() {
               </div>
               <div className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                 <div>
-                  <label className="block text-[11px] text-slate-400">Data Inicial</label>
+                  <label htmlFor="start-date" className="block text-[11px] text-slate-400">Data Inicial</label>
                   <input
+                    id="start-date"
                     type="date"
                     value={form.start_date}
                     min={dataset?.min_date}
@@ -395,10 +429,11 @@ export default function App() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-400">
+                  <label htmlFor="end-date" className="block text-[11px] text-slate-400">
                     Data Final (vazio = última da base)
                   </label>
                   <input
+                    id="end-date"
                     type="date"
                     value={form.end_date}
                     min={dataset?.min_date}
@@ -407,7 +442,7 @@ export default function App() {
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
-                <p className="text-[11px] leading-relaxed text-slate-500">
+                <p className="text-[11px] leading-relaxed text-slate-400">
                   As janelas móveis anuais de <strong className="text-slate-300">1, 3, 5, 10, 15 e 20 anos</strong> são calculadas automaticamente dentro deste intervalo.
                 </p>
               </div>
@@ -421,16 +456,18 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400">Capital Inicial (R$)</label>
+                <label htmlFor="initial-capital" className="block text-xs text-slate-400">Capital Inicial (R$)</label>
                 <input
+                  id="initial-capital"
                   type="number"
-                  min={100}
-                  step={500}
-                  value={form.initial_capital}
+                  min={0.01}
+                  step={0.01}
+                  required
+                  value={Number.isNaN(form.initial_capital) ? '' : form.initial_capital}
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      initial_capital: Math.max(1, Number(e.target.value)),
+                      initial_capital: e.target.valueAsNumber,
                     }))
                   }
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-medium text-slate-100 focus:border-emerald-500 focus:outline-none"
@@ -455,16 +492,18 @@ export default function App() {
               {form.enable_monthly_contribution && (
                 <div className="space-y-2.5 rounded-lg border border-slate-800/80 bg-slate-950/50 p-3">
                   <div>
-                    <label className="block text-xs text-slate-400">Valor do Aporte Mensal (R$)</label>
+                    <label htmlFor="monthly-contribution" className="block text-xs text-slate-400">Valor do Aporte Mensal (R$)</label>
                     <input
+                      id="monthly-contribution"
                       type="number"
                       min={0}
-                      step={100}
-                      value={form.monthly_contribution}
+                      step={0.01}
+                      required
+                      value={Number.isNaN(form.monthly_contribution) ? '' : form.monthly_contribution}
                       onChange={(e) =>
                         setForm((prev) => ({
                           ...prev,
-                          monthly_contribution: Math.max(0, Number(e.target.value)),
+                          monthly_contribution: e.target.valueAsNumber,
                         }))
                       }
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-100 focus:border-emerald-500 focus:outline-none"
@@ -484,8 +523,9 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400">Alocação do Aporte</label>
+                    <label htmlFor="contribution-mode" className="block text-[11px] text-slate-400">Alocação do Aporte</label>
                     <select
+                      id="contribution-mode"
                       value={form.contribution_mode}
                       onChange={(e) =>
                         setForm((prev) => ({
@@ -496,7 +536,7 @@ export default function App() {
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
                     >
                       <option value="underweight">
-                        Reequilíbrio Inteligente (comprar descontados)
+                        Reequilibrar (priorizar posições abaixo do peso-alvo)
                       </option>
                       <option value="equal_current">
                         Pesos Iguais (1/N na carteira vigente)
@@ -511,10 +551,11 @@ export default function App() {
             <div className="space-y-3 border-t border-slate-800 pt-4">
               <div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Ativos na Carteira (Top N)</span>
+                  <label htmlFor="portfolio-size" className="text-slate-400">Ativos na Carteira (Top N)</label>
                   <span className="font-bold text-emerald-400">{form.portfolio_size} ações</span>
                 </div>
                 <input
+                  id="portfolio-size"
                   type="range"
                   min={5}
                   max={50}
@@ -528,8 +569,9 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400">Frequência de Rebalanceamento</label>
+                <label htmlFor="rebalance-frequency" className="block text-xs text-slate-400">Frequência de Rebalanceamento</label>
                 <select
+                  id="rebalance-frequency"
                   value={form.rebalance_frequency}
                   onChange={(e) =>
                     setForm((prev) => ({
@@ -552,6 +594,7 @@ export default function App() {
             <div className="border-t border-slate-800 pt-3">
               <button
                 type="button"
+                aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((v) => !v)}
                 className="flex w-full items-center justify-between text-xs font-medium text-slate-400 hover:text-slate-200"
               >
@@ -604,8 +647,9 @@ export default function App() {
                   </label>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400">Cálculo do EBITDA</label>
+                    <label htmlFor="ebitda-mode" className="block text-[11px] text-slate-400">Cálculo do EBITDA</label>
                     <select
+                      id="ebitda-mode"
                       value={form.ebitda_mode}
                       onChange={(e) =>
                         setForm((prev) => ({
@@ -621,13 +665,15 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400">
-                      Defasagem de Divulgação CVM (dias)
+                    <label htmlFor="reporting-lag" className="block text-[11px] text-slate-400">
+                      Defasagem dos fundamentos (dias corridos)
                     </label>
                     <input
+                      id="reporting-lag"
+                      aria-describedby="reporting-lag-help"
                       type="number"
                       min={0}
-                      max={180}
+                      max={365}
                       value={form.reporting_lag_days}
                       onChange={(e) =>
                         setForm((prev) => ({
@@ -637,11 +683,15 @@ export default function App() {
                       }
                       className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
                     />
+                    <p id="reporting-lag-help" className="mt-1 text-[11px] text-slate-400">
+                      O ranking usa EBITDA e ROIC observados até a data do pregão menos esta defasagem.
+                      É uma aproximação: 0 dia não garante que o dado já era público.
+                    </p>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
-                      <label className="text-slate-400">
+                      <label htmlFor="min-presence" className="text-slate-400">
                         Presença Mínima em Pregão (Liquidez)
                       </label>
                       <span className="font-semibold text-emerald-400">
@@ -653,6 +703,8 @@ export default function App() {
                       </span>
                     </div>
                     <input
+                      id="min-presence"
+                      aria-describedby="min-presence-help"
                       type="range"
                       min={0}
                       max={63}
@@ -666,11 +718,11 @@ export default function App() {
                       }
                       className="mt-1.5 w-full accent-emerald-500"
                     />
-                    <div className="mt-0.5 flex justify-between text-[10px] text-slate-500">
+                    <div className="mt-0.5 flex justify-between text-[10px] text-slate-400">
                       <span>0 pregões</span>
                       <span>63 pregões (~3 meses úteis)</span>
                     </div>
-                    <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                    <p id="min-presence-help" className="mt-1 text-[11px] leading-relaxed text-slate-400">
                       Unidade: <strong className="text-slate-400">nº de pregões com cotação válida</strong>{' '}
                       nos últimos 63 pregões reais da bolsa (não é volume financeiro em R$). Valores
                       muito altos (ex.: 60–63) descartam ações que ficaram sem negócio em um único dia
@@ -683,7 +735,7 @@ export default function App() {
 
             <button
               type="submit"
-              disabled={loadingRun}
+              disabled={busy || !dataset}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:opacity-50"
             >
               <Play className="h-4 w-4 fill-current" />
@@ -693,11 +745,35 @@ export default function App() {
         </aside>
 
         {/* Main Workspace */}
-        <main className="space-y-6 lg:col-span-9">
+        <main className="min-w-0 space-y-6 lg:col-span-9">
           {error && (
-            <div className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200">
+            <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-950/30 p-4 text-sm text-rose-200">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
               <div>{error}</div>
+            </div>
+          )}
+
+          {applied && (
+            <div className="rounded-xl border border-slate-800 bg-slate-900/75 px-4 py-3 text-xs text-slate-300">
+              <p>
+                <strong>Defasagem aplicada aos fundamentos:</strong> {applied.form.reporting_lag_days} dias corridos.
+                {applied.form.reporting_lag_days === 0 && ' Se a base usa datas de referência, o backtest pode usar dados ainda não publicados.'}
+              </p>
+              {loadingRun && <p role="status" className="mt-1">Executando nova simulação. Os resultados na tela são da simulação anterior.</p>}
+              {!busy && dirty && <p role="status" className="mt-1 text-amber-300">Parâmetros alterados. Execute o backtest para aplicar as mudanças aos resultados.</p>}
+              {loadingDetail && <p role="status" className="mt-1">Carregando curva da janela selecionada…</p>}
+              {error && <p className="mt-1 text-amber-300">A solicitação falhou. Os resultados exibidos foram mantidos.</p>}
+            </div>
+          )}
+
+          {strategyErrors.length > 0 && (
+            <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200">
+              <p className="font-semibold">Não foi possível simular todas as estratégias selecionadas:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {strategyErrors.map(([strategy, reason]) => (
+                  <li key={strategy}>{STRATEGY_LABELS[strategy] ?? strategy}: {reason}</li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -714,12 +790,15 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={handleRestoreBaseRange}
+                onClick={() => {
+                  setError(null);
+                  setInspectedSubWindow(null);
+                }}
+                disabled={busy}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-200 ring-1 ring-emerald-500/40 transition hover:bg-emerald-500/30"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Voltar ao período completo ({formatDateBR(form.start_date)} →{' '}
-                {formatDateBR(form.end_date || dataset?.max_date)})
+                Voltar ao período completo
               </button>
             </div>
           )}
@@ -754,13 +833,13 @@ export default function App() {
                         }): ${formatDateBR(
                           inspectedSubWindow.sub.effective_start_date,
                         )} → ${formatDateBR(inspectedSubWindow.sub.effective_end_date)}`
-                      : `Período base selecionado: ${formatDateBR(form.start_date)} → ${formatDateBR(
-                          form.end_date || dataset?.max_date,
+                      : `Período base aplicado: ${formatDateBR(applied?.form.start_date || applied?.matrix.windows[0]?.base_start_date)} → ${formatDateBR(
+                          applied?.endDate,
                         )}`}
                   </p>
                 </div>
 
-                <div className="flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-xs">
+                <div className="flex flex-wrap rounded-lg border border-slate-800 bg-slate-950 p-1 text-xs">
                   <button
                     type="button"
                     onClick={() => setChartTab('equity')}
@@ -1010,8 +1089,9 @@ export default function App() {
 
           {mainTab === 'multi_window' && (
             <MultiWindowPanel
-              data={multiWindowData}
-              loading={loadingMulti}
+              data={applied?.matrix ?? null}
+              loading={loadingRun}
+              inspectionDisabled={busy}
               inspectedSubWindow={inspectedSubWindow}
               onInspectSubWindow={handleInspectRollingSubWindow}
             />

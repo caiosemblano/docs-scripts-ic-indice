@@ -10,12 +10,13 @@ Aplicação web completa (**FastAPI + React/TypeScript**) e ferramentas de linha
 - **Janelas de Tempo e Matriz Multi-Janelas**:
   - Simulação nas janelas de **1, 3, 5, 10, 15 e 20 anos** (simultaneamente na matriz comparativa e individualmente nos gráficos) ou a partir de **qualquer data inicial escolhida até o final da base**.
 - **Aportes Mensais (DCA) e Rebalanceamento Configuráveis**:
-  - **Aportes mensais opcionais** com dois modos de alocação: *Reequilíbrio Inteligente* (compra os ativos mais descontados da carteira vigente) ou *Pesos Iguais (`1/N`)* na carteira atual.
+  - **Aportes mensais opcionais** com dois modos de alocação: *Reequilibrar* (prioriza posições abaixo do peso-alvo) ou *Pesos Iguais (`1/N`)* na carteira atual.
   - **Frequência de rebalanceamento**: `Anual` (padrão), `Semestral`, `Trimestral`, `Mensal` ou `Buy & Hold`.
 - **Métricas Financeiras Separadas (Estratégia vs. Investidor)**:
-  - **Sistema de Cotas (TWR)** e **CAGR (% a.a.)**: medem o retorno puro da estratégia sem distorção pelos aportes.
+  - **Sistema de Cotas (TWR)** e **CAGR (% a.a.)**: medem o retorno da cota descontando o efeito direto dos aportes. Em períodos menores que 30 dias, o painel mostra o TWR no período e a API retorna `cagr_pct: null`.
   - **TIR / XIRR (% a.a.)**: mede a rentabilidade anualizada ponderada pelo dinheiro sobre todos os fluxos de aportes mensais.
   - **Patrimônio Final**, **Total Aportado**, **Lucro Líquido**, **MOIC**, **Volatilidade Anualizada** e **Max Drawdown**.
+  - **Defasagem dos fundamentos**: a simulação consulta EBITDA e ROIC até a data do pregão menos a defasagem configurada, em dias corridos. O padrão de 0 dia não garante que os valores já eram públicos se a base usar datas de referência em vez de datas de divulgação.
 - **Ingestão Economatica Ultra-Rápida & Higiene de Dados**:
   - Leitor XML streaming paralelo em C (`pyexpat`) + cache binário/Parquet invalidado por `mtime`/tamanho dos arquivos (`2.000+` planilhas processadas em segundos e recarregadas em `~1s`).
   - Cálculo automático de **EBITDA LTM (soma dos últimos 4 trimestres)** para séries exportadas como `EBITDA de 3 meses`.
