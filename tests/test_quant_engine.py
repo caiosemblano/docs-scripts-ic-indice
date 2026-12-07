@@ -16,7 +16,8 @@ from backend.app.core.backtest import (
     run_strategy_backtest,
 )
 from backend.app.core.data_loader import MarketDataManager
-from backend.app.core.metrics import compute_xirr
+from backend.app.core.metrics import build_performance_summary, compute_xirr
+from backend.app import main as web_api
 from backend.app.main import app
 from scripts.acquirers_multiple import rank_acquirers_multiple
 from scripts.audit_economatica_files import audit_directory, separate_files
@@ -218,6 +219,29 @@ def test_xirr_known_analytical_rate() -> None:
     assert irr == pytest.approx(0.10, rel=1e-2)
 
 
+@pytest.mark.parametrize("days", [13, 29, 30, 365])
+def test_short_period_does_not_report_twr_as_cagr(days: int) -> None:
+    start = date(2024, 1, 1)
+    summary = build_performance_summary(
+        dates=[start, start + timedelta(days=1), start + timedelta(days=days)],
+        quotas=np.array([1.0, 0.99, 1.03]),
+        equities=np.array([10_000.0, 9_900.0, 10_300.0]),
+        cashflows=[(start, -10_000.0)],
+        initial_capital=10_000.0,
+        monthly_contribution=0.0,
+        contributions_count=0,
+        rebalances_count=1,
+    )
+    assert summary.twr_total_pct == pytest.approx(3.0)
+    assert summary.xirr_pct == pytest.approx((1.03 ** (365.25 / days) - 1) * 100, abs=1e-4)
+    if days < 30:
+        assert summary.cagr_pct is None
+        assert summary.sharpe_ratio is None
+    else:
+        assert summary.cagr_pct == pytest.approx(summary.xirr_pct, abs=1e-4)
+        assert summary.sharpe_ratio is not None
+
+
 def test_fastapi_endpoints_with_custom_and_preset_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     data_dir = _generate_synthetic_economatica_dir(tmp_path)
     monkeypatch.setenv("DATA_DIR", str(data_dir))
@@ -246,6 +270,17 @@ def test_fastapi_endpoints_with_custom_and_preset_windows(tmp_path: Path, monkey
     assert "magic_formula" in body["results"]
     assert body["results"]["acquirers_multiple"]["summary"]["final_equity"] > body["results"]["acquirers_multiple"]["summary"]["total_invested"]
     assert len(body["comparison_chart"]) > 20
+
+    short_run = client.post(
+        "/api/backtest/run",
+        json={"start_date": "2023-07-03", "end_date": "2023-07-14", "monthly_contribution": 250.5},
+    )
+    assert short_run.status_code == 200
+    for result in short_run.json()["results"].values():
+        summary = result["summary"]
+        assert summary["elapsed_days"] < 30
+        assert summary["cagr_pct"] is None
+        assert summary["twr_total_pct"] > 0
 
     r_mw = client.post(
         "/api/backtest/multi-window",
@@ -292,10 +327,24 @@ def test_fastapi_endpoints_with_custom_and_preset_windows(tmp_path: Path, monkey
         },
     )
     assert r_sub_check.status_code == 200
-    isolated_am = r_sub_check.json()["results"]["acquirers_multiple"]["summary"]
-    rolling_am = first_sub["strategies"]["acquirers_multiple"]
-    assert rolling_am["final_equity"] == pytest.approx(isolated_am["final_equity"], rel=1e-6)
-    assert rolling_am["cagr_pct"] == pytest.approx(isolated_am["cagr_pct"], abs=1e-4)
+    isolated = r_sub_check.json()["results"]
+    assert {strategy: result["summary"] for strategy, result in isolated.items()} == first_sub["strategies"]
+
+    def run_with_missing_roic(dataset, strategy, config, **kwargs):
+        if strategy == "magic_formula":
+            raise ValueError("ROIC indisponível")
+        return run_strategy_backtest(dataset, strategy, config, **kwargs)
+
+    monkeypatch.setattr(web_api, "run_strategy_backtest", run_with_missing_roic)
+    partial = client.post("/api/backtest/run", json={"start_date": "2023-07-03"})
+    assert partial.status_code == 200
+    assert list(partial.json()["results"]) == ["acquirers_multiple"]
+    assert partial.json()["strategy_errors"] == {"magic_formula": "ROIC indisponível"}
+    failed = client.post(
+        "/api/backtest/run", json={"start_date": "2023-07-03", "strategies": ["magic_formula"]},
+    )
+    assert failed.status_code == 400
+    assert "ROIC indisponível" in failed.json()["detail"]
 
 
 def test_annual_rolling_span_counts_2006_to_2026(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

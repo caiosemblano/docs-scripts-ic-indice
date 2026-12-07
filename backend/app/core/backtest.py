@@ -606,11 +606,13 @@ def _compute_rolling_aggregates(
             other: StrategyName = (
                 "magic_formula" if strat == "acquirers_multiple" else "acquirers_multiple"
             )
-            paired = [
-                (rw.strategies[strat].cagr_pct, rw.strategies[other].cagr_pct)
-                for rw in rolling_windows
-                if strat in rw.strategies and other in rw.strategies
-            ]
+            paired: list[tuple[float, float]] = []
+            for rw in rolling_windows:
+                if strat not in rw.strategies or other not in rw.strategies:
+                    continue
+                a, b = rw.strategies[strat].cagr_pct, rw.strategies[other].cagr_pct
+                if a is not None and b is not None:
+                    paired.append((a, b))
             if paired:
                 wins = sum(1 for a, b in paired if a > b)
                 beat_count = wins
@@ -763,7 +765,7 @@ def run_multi_window_rolling(
             min_required_days = max(1, target_calendar_days - 14)
             short_strat: tuple[str, PerformanceSummary] | None = None
             for st_key, st_sum in strat_summaries.items():
-                if st_sum.elapsed_days < min_required_days:
+                if st_sum.elapsed_days < min_required_days or st_sum.cagr_pct is None:
                     short_strat = (st_key, st_sum)
                     break
 

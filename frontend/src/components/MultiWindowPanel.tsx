@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -21,12 +21,13 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { formatBRL, formatBRLCompact, formatDateBR, formatPct } from '../formatters';
+import { formatBRL, formatBRLCompact, formatDateBR, formatPct, performanceTone } from '../formatters';
 import { MultiWindowResponse, RollingSubWindow, WindowComparisonEntry } from '../types';
 
 interface Props {
   data: MultiWindowResponse | null;
   loading: boolean;
+  inspectionDisabled: boolean;
   inspectedSubWindow: { horizonYears: number; sub: RollingSubWindow } | null;
   onInspectSubWindow: (horizonYears: number, sub: RollingSubWindow) => void;
 }
@@ -34,11 +35,20 @@ interface Props {
 export function MultiWindowPanel({
   data,
   loading,
+  inspectionDisabled,
   inspectedSubWindow,
   onInspectSubWindow,
 }: Props) {
   const [selectedHorizonYears, setSelectedHorizonYears] = useState<number | null>(null);
   const [detailChartMode, setDetailChartMode] = useState<'cagr' | 'equity'>('cagr');
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const activeModalEntry = data?.windows.find(
+    (w) =>
+      w.window_years === selectedHorizonYears &&
+      (w.window_count > 0 || (w.skipped_windows?.length ?? 0) > 0),
+  );
+  const showDialog = Boolean(activeModalEntry);
 
   useEffect(() => {
     if (!data || selectedHorizonYears === null) return;
@@ -49,15 +59,12 @@ export function MultiWindowPanel({
   }, [data, selectedHorizonYears]);
 
   useEffect(() => {
-    if (selectedHorizonYears === null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedHorizonYears(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedHorizonYears]);
+    const dialog = dialogRef.current;
+    if (!showDialog || !dialog) return;
+    dialog.showModal();
+    closeButtonRef.current?.focus();
+    return () => dialog.close();
+  }, [showDialog]);
 
   if (loading && !data) {
     return (
@@ -92,15 +99,6 @@ export function MultiWindowPanel({
   const hasAM = data.windows.some((w) => Boolean(w.aggregates.acquirers_multiple));
   const hasMF = data.windows.some((w) => Boolean(w.aggregates.magic_formula));
   const baseRangeRef = data.windows[0];
-
-  const activeModalEntry: WindowComparisonEntry | undefined =
-    selectedHorizonYears !== null
-      ? data.windows.find(
-          (w) =>
-            w.window_years === selectedHorizonYears &&
-            (w.window_count > 0 || (w.skipped_windows?.length ?? 0) > 0),
-        )
-      : undefined;
 
   return (
     <div className="space-y-6">
@@ -241,6 +239,7 @@ export function MultiWindowPanel({
             <thead className="border-b border-slate-800 bg-slate-950/60 text-[11px] text-slate-400 uppercase">
               <tr>
                 <th className="px-4 py-3">Horizonte</th>
+                <th className="px-4 py-3">Janelas</th>
                 <th className="px-4 py-3">Janelas Móveis</th>
                 <th className="px-4 py-3 text-right">Aportado Médio</th>
                 {hasAM && (
@@ -259,7 +258,6 @@ export function MultiWindowPanel({
                     <th className="px-4 py-3 text-right text-sky-400">Consistência &amp; Risco MF</th>
                   </>
                 )}
-                <th className="px-4 py-3 text-center">Janelas</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
@@ -285,20 +283,6 @@ export function MultiWindowPanel({
                         {w.window_years} {w.window_years === 1 ? 'Ano' : 'Anos'}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="rounded bg-slate-800/80 px-2 py-0.5 text-[11px] text-slate-400">
-                          0 de {skippedCount} janelas
-                        </span>
-                        {skippedCount > 0 && (
-                          <div className="mt-1 text-[10px] text-amber-400">
-                            {skippedCount} {skippedCount === 1 ? 'descartada' : 'descartadas'}
-                          </div>
-                        )}
-                      </td>
-                      <td colSpan={totalCols - 3} className="px-4 py-3.5 text-slate-400">
-                        {w.error ??
-                          `O intervalo selecionado não comporta janelas completas de ${w.window_years} anos.`}
-                      </td>
-                      <td className="px-4 py-3.5 text-center">
                         {skippedCount > 0 ? (
                           <button
                             type="button"
@@ -311,8 +295,22 @@ export function MultiWindowPanel({
                             Motivos ({skippedCount})
                           </button>
                         ) : (
-                          <span className="text-slate-600">—</span>
+                          <span className="text-slate-400">—</span>
                         )}
+                      </td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="rounded bg-slate-800/80 px-2 py-0.5 text-[11px] text-slate-400">
+                          0 de {skippedCount} janelas
+                        </span>
+                        {skippedCount > 0 && (
+                          <div className="mt-1 text-[10px] text-amber-400">
+                            {skippedCount} {skippedCount === 1 ? 'descartada' : 'descartadas'}
+                          </div>
+                        )}
+                      </td>
+                      <td colSpan={totalCols - 3} className="px-4 py-3.5 text-slate-400">
+                        {w.error ??
+                          `O intervalo selecionado não comporta janelas completas de ${w.window_years} anos.`}
                       </td>
                     </tr>
                   );
@@ -338,6 +336,21 @@ export function MultiWindowPanel({
                   >
                     <td className="px-4 py-3.5 font-semibold whitespace-nowrap text-slate-100">
                       {w.window_years} {w.window_years === 1 ? 'Ano' : 'Anos'}
+                    </td>
+
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        aria-label={`Ver ${w.window_count} ${w.window_count === 1 ? 'janela' : 'janelas'} de ${w.window_years} ${w.window_years === 1 ? 'ano' : 'anos'}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedHorizonYears(w.window_years);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40 transition hover:bg-emerald-500/25"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Ver ({w.window_count})
+                      </button>
                     </td>
 
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -368,7 +381,7 @@ export function MultiWindowPanel({
 
                     <td className="px-4 py-3.5 text-right font-medium whitespace-nowrap text-slate-300">
                       <div>{formatBRL(refAgg?.mean_total_invested)}</div>
-                      <div className="mt-0.5 text-[10px] text-slate-500">média / janela</div>
+                      <div className="mt-0.5 text-[10px] text-slate-400">média / janela</div>
                     </td>
 
                     {hasAM && (
@@ -383,9 +396,7 @@ export function MultiWindowPanel({
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div
-                            className={`font-semibold ${
-                              (am?.mean_cagr_pct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                            }`}
+                            className={`font-semibold ${performanceTone(am?.mean_cagr_pct)}`}
                           >
                             {formatPct(am?.mean_cagr_pct, 2, true)}
                           </div>
@@ -396,27 +407,25 @@ export function MultiWindowPanel({
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="text-[11px] font-medium text-slate-200">
                             <span
-                              className={
-                                (am?.min_cagr_pct ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-400'
-                              }
+                              className={performanceTone(am?.min_cagr_pct, 1)}
                             >
                               {formatPct(am?.min_cagr_pct, 1, true)}
                             </span>{' '}
-                            <span className="text-slate-500">→</span>{' '}
-                            <span className="text-emerald-400">
+                            <span className="text-slate-400">→</span>{' '}
+                            <span className={performanceTone(am?.max_cagr_pct, 1)}>
                               {formatPct(am?.max_cagr_pct, 1, true)}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[10px] text-slate-500">
-                            TIR méd: {formatPct(am?.mean_xirr_pct, 1, true)}
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            TIR média: <span className={performanceTone(am?.mean_xirr_pct, 1)}>{formatPct(am?.mean_xirr_pct, 1, true)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="font-medium text-emerald-300">
+                          <div className="font-medium text-slate-200">
                             {formatPct(am?.win_rate_pct, 0)} pos. ({am?.positive_cagr_count}/
                             {am?.window_count})
                           </div>
-                          <div className="mt-0.5 text-[10px] text-rose-400">
+                          <div className={`mt-0.5 text-[10px] ${performanceTone(am?.worst_max_drawdown_pct, 1)}`}>
                             Pior DD: {formatPct(am?.worst_max_drawdown_pct, 1)}
                           </div>
                         </td>
@@ -435,9 +444,7 @@ export function MultiWindowPanel({
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div
-                            className={`font-semibold ${
-                              (mf?.mean_cagr_pct ?? 0) >= 0 ? 'text-sky-400' : 'text-rose-400'
-                            }`}
+                            className={`font-semibold ${performanceTone(mf?.mean_cagr_pct)}`}
                           >
                             {formatPct(mf?.mean_cagr_pct, 2, true)}
                           </div>
@@ -448,46 +455,31 @@ export function MultiWindowPanel({
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="text-[11px] font-medium text-slate-200">
                             <span
-                              className={
-                                (mf?.min_cagr_pct ?? 0) >= 0 ? 'text-sky-300' : 'text-rose-400'
-                              }
+                              className={performanceTone(mf?.min_cagr_pct, 1)}
                             >
                               {formatPct(mf?.min_cagr_pct, 1, true)}
                             </span>{' '}
-                            <span className="text-slate-500">→</span>{' '}
-                            <span className="text-sky-400">
+                            <span className="text-slate-400">→</span>{' '}
+                            <span className={performanceTone(mf?.max_cagr_pct, 1)}>
                               {formatPct(mf?.max_cagr_pct, 1, true)}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[10px] text-slate-500">
-                            TIR méd: {formatPct(mf?.mean_xirr_pct, 1, true)}
+                          <div className="mt-0.5 text-[10px] text-slate-400">
+                            TIR média: <span className={performanceTone(mf?.mean_xirr_pct, 1)}>{formatPct(mf?.mean_xirr_pct, 1, true)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="font-medium text-sky-300">
+                          <div className="font-medium text-slate-200">
                             {formatPct(mf?.win_rate_pct, 0)} pos. ({mf?.positive_cagr_count}/
                             {mf?.window_count})
                           </div>
-                          <div className="mt-0.5 text-[10px] text-rose-400">
+                          <div className={`mt-0.5 text-[10px] ${performanceTone(mf?.worst_max_drawdown_pct, 1)}`}>
                             Pior DD: {formatPct(mf?.worst_max_drawdown_pct, 1)}
                           </div>
                         </td>
                       </>
                     )}
 
-                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedHorizonYears(w.window_years);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40 transition hover:bg-emerald-500/25"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Ver ({w.window_count})
-                      </button>
-                    </td>
                   </tr>
                 );
               })}
@@ -497,14 +489,21 @@ export function MultiWindowPanel({
       </div>
 
       {/* Modal / Overlay for Detailed Annual Rolling Windows of Selected Horizon */}
-      {activeModalEntry && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedHorizonYears(null)}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="rolling-dialog-title"
+        className="m-auto max-h-none w-[calc(100%-2rem)] max-w-7xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm"
+        onCancel={(event) => {
+          event.preventDefault();
+          setSelectedHorizonYears(null);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setSelectedHorizonYears(null);
+        }}
         >
+          {activeModalEntry && (
           <div
-            className="flex max-h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full flex-col overflow-hidden"
           >
             {/* Modal Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/80 px-6 py-4">
@@ -514,7 +513,7 @@ export function MultiWindowPanel({
                     {activeModalEntry.window_years}{' '}
                     {activeModalEntry.window_years === 1 ? 'Ano' : 'Anos'}
                   </span>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 id="rolling-dialog-title" className="text-base font-bold text-slate-100">
                     Todas as Janelas Móveis Anuais ({activeModalEntry.window_count}{' '}
                     {activeModalEntry.window_count === 1 ? 'janela' : 'janelas'})
                   </h3>
@@ -526,7 +525,7 @@ export function MultiWindowPanel({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-lg border border-slate-800 bg-slate-900 p-1">
+                <div className="flex flex-wrap rounded-lg border border-slate-800 bg-slate-900 p-1">
                   {data.windows.map((hw) => {
                     const disabled = hw.window_count === 0 && (hw.skipped_windows?.length ?? 0) === 0;
                     const active = hw.window_years === activeModalEntry.window_years;
@@ -534,6 +533,7 @@ export function MultiWindowPanel({
                       <button
                         key={hw.window_years}
                         type="button"
+                        aria-pressed={active}
                         disabled={disabled}
                         onClick={() => setSelectedHorizonYears(hw.window_years)}
                         className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
@@ -554,7 +554,9 @@ export function MultiWindowPanel({
                   type="button"
                   onClick={() => setSelectedHorizonYears(null)}
                   className="rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+                  aria-label="Fechar janela"
                   title="Fechar (Esc)"
+                  ref={closeButtonRef}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -570,6 +572,7 @@ export function MultiWindowPanel({
                 chartMode={detailChartMode}
                 onChangeChartMode={setDetailChartMode}
                 inspectedSubWindow={inspectedSubWindow}
+                inspectionDisabled={inspectionDisabled}
                 onSelectSubWindow={(sub) => {
                   onInspectSubWindow(activeModalEntry.window_years, sub);
                   setSelectedHorizonYears(null);
@@ -577,8 +580,8 @@ export function MultiWindowPanel({
               />
             </div>
           </div>
-        </div>
-      )}
+          )}
+      </dialog>
     </div>
   );
 }
@@ -590,6 +593,7 @@ function RollingHorizonDetailContent({
   chartMode,
   onChangeChartMode,
   inspectedSubWindow,
+  inspectionDisabled,
   onSelectSubWindow,
 }: {
   entry: WindowComparisonEntry;
@@ -598,6 +602,7 @@ function RollingHorizonDetailContent({
   chartMode: 'cagr' | 'equity';
   onChangeChartMode: (m: 'cagr' | 'equity') => void;
   inspectedSubWindow: { horizonYears: number; sub: RollingSubWindow } | null;
+  inspectionDisabled: boolean;
   onSelectSubWindow: (sub: RollingSubWindow) => void;
 }) {
   const amAgg = entry.aggregates.acquirers_multiple;
@@ -694,7 +699,7 @@ function RollingHorizonDetailContent({
           {amAgg && (
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">Acquirer&apos;s:</span>
-              <span className="text-sm font-bold text-emerald-400">
+              <span className={`text-sm font-bold ${performanceTone(amAgg.mean_cagr_pct)}`}>
                 {formatPct(amAgg.mean_cagr_pct, 2, true)}{' '}
                 <span className="text-[11px] font-normal text-slate-400">
                   (Med {formatPct(amAgg.median_cagr_pct, 1, true)})
@@ -705,7 +710,7 @@ function RollingHorizonDetailContent({
           {mfAgg && (
             <div className="mt-1 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">Magic Formula:</span>
-              <span className="text-sm font-bold text-sky-400">
+              <span className={`text-sm font-bold ${performanceTone(mfAgg.mean_cagr_pct)}`}>
                 {formatPct(mfAgg.mean_cagr_pct, 2, true)}{' '}
                 <span className="text-[11px] font-normal text-slate-400">
                   (Med {formatPct(mfAgg.median_cagr_pct, 1, true)})
@@ -723,7 +728,7 @@ function RollingHorizonDetailContent({
           {amAgg && (
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">AM ({amAgg.best_window_label}):</span>
-              <span className="text-sm font-bold text-emerald-400">
+              <span className={`text-sm font-bold ${performanceTone(amAgg.max_cagr_pct)}`}>
                 {formatPct(amAgg.max_cagr_pct, 2, true)}
               </span>
             </div>
@@ -731,7 +736,7 @@ function RollingHorizonDetailContent({
           {mfAgg && (
             <div className="mt-1 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">MF ({mfAgg.best_window_label}):</span>
-              <span className="text-sm font-bold text-sky-400">
+              <span className={`text-sm font-bold ${performanceTone(mfAgg.max_cagr_pct)}`}>
                 {formatPct(mfAgg.max_cagr_pct, 2, true)}
               </span>
             </div>
@@ -747,9 +752,7 @@ function RollingHorizonDetailContent({
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">AM ({amAgg.worst_window_label}):</span>
               <span
-                className={`text-sm font-bold ${
-                  amAgg.min_cagr_pct >= 0 ? 'text-emerald-300' : 'text-rose-400'
-                }`}
+                className={`text-sm font-bold ${performanceTone(amAgg.min_cagr_pct)}`}
               >
                 {formatPct(amAgg.min_cagr_pct, 2, true)}
               </span>
@@ -759,9 +762,7 @@ function RollingHorizonDetailContent({
             <div className="mt-1 flex items-baseline justify-between">
               <span className="text-xs text-slate-400">MF ({mfAgg.worst_window_label}):</span>
               <span
-                className={`text-sm font-bold ${
-                  mfAgg.min_cagr_pct >= 0 ? 'text-sky-300' : 'text-rose-400'
-                }`}
+                className={`text-sm font-bold ${performanceTone(mfAgg.min_cagr_pct)}`}
               >
                 {formatPct(mfAgg.min_cagr_pct, 2, true)}
               </span>
@@ -795,7 +796,7 @@ function RollingHorizonDetailContent({
             </>
           ) : primaryAgg ? (
             <div className="mt-2">
-              <div className="text-lg font-bold text-emerald-400">
+              <div className="text-lg font-bold text-slate-200">
                 {formatPct(primaryAgg.win_rate_pct, 1)} positivas
               </div>
               <div className="text-xs text-slate-400">
@@ -936,8 +937,8 @@ function RollingHorizonDetailContent({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-800 bg-slate-900/90 text-[11px] text-slate-400 uppercase">
               <tr>
-                <th className="px-4 py-3">#</th>
                 <th className="px-4 py-3">Janela Anual</th>
+                <th className="px-4 py-3">Curva &amp; Carteira</th>
                 <th className="px-4 py-3">Datas Efetivas</th>
                 <th className="px-4 py-3 text-right">Total Aportado</th>
                 {hasAM && (
@@ -957,7 +958,6 @@ function RollingHorizonDetailContent({
                   </>
                 )}
                 {hasAM && hasMF && <th className="px-4 py-3 text-center">Vencedora</th>}
-                <th className="px-4 py-3 text-center">Curva &amp; Carteira</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
@@ -970,17 +970,18 @@ function RollingHorizonDetailContent({
                   inspectedSubWindow?.sub.index === rw.index;
 
                 let winnerBadge: ReactNode = null;
-                if (hasAM && hasMF && am && mf) {
-                  if (am.cagr_pct > mf.cagr_pct) {
+                if (hasAM && hasMF && am?.cagr_pct != null && mf?.cagr_pct != null) {
+                  const gap = am.cagr_pct - mf.cagr_pct;
+                  if (gap > 0) {
                     winnerBadge = (
                       <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        AM +{formatPct(am.cagr_pct - mf.cagr_pct, 1)}
+                        AM +{gap.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} p.p.
                       </span>
                     );
-                  } else if (mf.cagr_pct > am.cagr_pct) {
+                  } else if (gap < 0) {
                     winnerBadge = (
                       <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                        MF +{formatPct(mf.cagr_pct - am.cagr_pct, 1)}
+                        MF +{(-gap).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} p.p.
                       </span>
                     );
                   } else {
@@ -995,9 +996,18 @@ function RollingHorizonDetailContent({
                       isInspected ? 'bg-emerald-950/35' : 'hover:bg-slate-800/40'
                     }`}
                   >
-                    <td className="px-4 py-3 font-mono text-slate-500">#{rw.index}</td>
                     <td className="px-4 py-3 font-semibold whitespace-nowrap text-slate-100">
-                      {rw.label}
+                      {rw.label} <span className="font-normal text-slate-400">#{rw.index}</span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={inspectionDisabled}
+                        onClick={() => onSelectSubWindow(rw)}
+                        className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-emerald-500 hover:text-slate-950 disabled:opacity-50"
+                      >
+                        Simular Curva <ArrowUpRight className="h-3 w-3" />
+                      </button>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-400">
                       {formatDateBR(rw.effective_start_date)} →{' '}
@@ -1014,19 +1024,19 @@ function RollingHorizonDetailContent({
                         </td>
                         <td
                           className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${
-                            (am?.cagr_pct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                            performanceTone(am?.cagr_pct)
                           }`}
                         >
                           {formatPct(am?.cagr_pct, 2, true)}
                         </td>
                         <td
                           className={`px-4 py-3 text-right whitespace-nowrap ${
-                            (am?.xirr_pct ?? 0) >= 0 ? 'text-emerald-300' : 'text-rose-400'
+                            performanceTone(am?.xirr_pct)
                           }`}
                         >
                           {formatPct(am?.xirr_pct, 2, true)}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap text-rose-400">
+                        <td className={`px-4 py-3 text-right whitespace-nowrap ${performanceTone(am?.max_drawdown_pct)}`}>
                           {formatPct(am?.max_drawdown_pct, 2)}
                         </td>
                       </>
@@ -1039,19 +1049,19 @@ function RollingHorizonDetailContent({
                         </td>
                         <td
                           className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${
-                            (mf?.cagr_pct ?? 0) >= 0 ? 'text-sky-400' : 'text-rose-400'
+                            performanceTone(mf?.cagr_pct)
                           }`}
                         >
                           {formatPct(mf?.cagr_pct, 2, true)}
                         </td>
                         <td
                           className={`px-4 py-3 text-right whitespace-nowrap ${
-                            (mf?.xirr_pct ?? 0) >= 0 ? 'text-sky-300' : 'text-rose-400'
+                            performanceTone(mf?.xirr_pct)
                           }`}
                         >
                           {formatPct(mf?.xirr_pct, 2, true)}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap text-rose-400">
+                        <td className={`px-4 py-3 text-right whitespace-nowrap ${performanceTone(mf?.max_drawdown_pct)}`}>
                           {formatPct(mf?.max_drawdown_pct, 2)}
                         </td>
                       </>
@@ -1059,15 +1069,6 @@ function RollingHorizonDetailContent({
 
                     {hasAM && hasMF && <td className="px-4 py-3 text-center">{winnerBadge}</td>}
 
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onSelectSubWindow(rw)}
-                        className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-emerald-500 hover:text-slate-950"
-                      >
-                        Simular Curva <ArrowUpRight className="h-3 w-3" />
-                      </button>
-                    </td>
                   </tr>
                 );
               })}

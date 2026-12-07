@@ -8,6 +8,8 @@ import math
 
 import numpy as np
 
+MIN_CAGR_DAYS = 30
+
 
 @dataclass(slots=True)
 class PerformanceSummary:
@@ -23,7 +25,7 @@ class PerformanceSummary:
     net_profit: float
     moic: float
     twr_total_pct: float
-    cagr_pct: float
+    cagr_pct: float | None
     xirr_pct: float | None
     volatility_annual_pct: float
     max_drawdown_pct: float
@@ -141,11 +143,7 @@ def build_performance_summary(
     ratio = (q_end / q_start) if q_start > 0 else 1.0
 
     twr_total_pct = (ratio - 1.0) * 100.0
-    if elapsed_days >= 30 and ratio > 0:
-        cagr_dec = (ratio ** (365.25 / elapsed_days)) - 1.0
-    else:
-        cagr_dec = ratio - 1.0
-    cagr_pct = cagr_dec * 100.0
+    cagr_dec = ratio ** (365.25 / elapsed_days) - 1.0 if elapsed_days >= MIN_CAGR_DAYS else None
 
     if len(quotas) > 2:
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -160,7 +158,7 @@ def build_performance_summary(
     max_dd_pct = float(np.min(dd_series)) if len(dd_series) > 0 else 0.0
 
     sharpe: float | None = None
-    if vol_dec > 1e-9:
+    if cagr_dec is not None and vol_dec > 1e-9:
         sharpe = (cagr_dec - risk_free_rate_annual) / vol_dec
 
     final_eq = float(equities[-1]) if len(equities) > 0 else initial_capital
@@ -187,7 +185,7 @@ def build_performance_summary(
         net_profit=round(net_profit, 2),
         moic=round(moic, 4),
         twr_total_pct=round(twr_total_pct, 4),
-        cagr_pct=round(cagr_pct, 4),
+        cagr_pct=round(cagr_dec * 100.0, 4) if cagr_dec is not None else None,
         xirr_pct=round(xirr_pct, 4) if xirr_pct is not None else None,
         volatility_annual_pct=round(vol_pct, 4),
         max_drawdown_pct=round(max_dd_pct, 4),

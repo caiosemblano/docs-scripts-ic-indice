@@ -190,7 +190,7 @@ def run_backtest_endpoint(payload: BacktestRunRequest) -> BacktestRunResponse:
 
     raw_results: dict[str, StrategyBacktestResult] = {}
     schema_results: dict[str, StrategyResultSchema] = {}
-    errors: list[str] = []
+    strategy_errors: dict[str, str] = {}
 
     for strat in payload.strategies:
         try:
@@ -204,14 +204,16 @@ def run_backtest_endpoint(payload: BacktestRunRequest) -> BacktestRunResponse:
             raw_results[strat] = res
             schema_results[strat] = StrategyResultSchema(**asdict(res))
         except ValueError as exc:
-            errors.append(f"{strat}: {exc}")
+            strategy_errors[strat] = str(exc)
 
     if not schema_results:
-        raise HTTPException(status_code=400, detail="; ".join(errors) or "Falha ao executar backtest.")
+        detail = "; ".join(f"{strategy}: {error}" for strategy, error in strategy_errors.items())
+        raise HTTPException(status_code=400, detail=detail or "Falha ao executar backtest.")
 
     return BacktestRunResponse(
         results=schema_results,
         comparison_chart=_merge_comparison_chart(raw_results),
+        strategy_errors=strategy_errors,
     )
 
 
@@ -298,6 +300,6 @@ if FRONTEND_DIST.is_dir():
     @app.get("/{full_path:path}")
     def serve_spa(full_path: str) -> FileResponse:
         candidate = FRONTEND_DIST / full_path
-        if full_path and candidate.is_file():
+        if full_path and full_path != "index.html" and candidate.is_file():
             return FileResponse(str(candidate))
-        return FileResponse(str(FRONTEND_DIST / "index.html"))
+        return FileResponse(str(FRONTEND_DIST / "index.html"), headers={"Cache-Control": "no-cache"})
