@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { fetchDatasetSummary, runBacktest, runMultiWindow } from './api';
 import { AuditPanel } from './components/AuditPanel';
+import { GlossaryDialog, GlossaryTerm, GlossaryText } from './components/Glossary';
 import { MultiWindowPanel } from './components/MultiWindowPanel';
 import { PortfolioInspector } from './components/PortfolioInspector';
 import {
@@ -114,7 +115,7 @@ function StrategySummaryCard({
             {formatBRL(summary.final_equity)}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-400">
-            Investido: {formatBRL(summary.total_invested)} ({summary.moic.toFixed(2)}x)
+            Investido: {formatBRL(summary.total_invested)} · <GlossaryTerm term="MOIC" />: {summary.moic.toFixed(2)}x
           </div>
         </div>
 
@@ -132,30 +133,30 @@ function StrategySummaryCard({
 
         <div>
           <div className="text-[11px] font-medium text-slate-400 uppercase">
-            {summary.cagr_pct == null ? 'Retorno da Cota (TWR)' : 'CAGR da Cota'}
+            <GlossaryText>{summary.cagr_pct == null ? 'Retorno da Cota (TWR)' : 'CAGR da Cota'}</GlossaryText>
           </div>
           <div className={`mt-1 text-lg font-bold ${performanceTone(summary.cagr_pct ?? summary.twr_total_pct)}`}>
             {formatPct(summary.cagr_pct ?? summary.twr_total_pct, 2, true)}{' '}
             <span className="text-xs font-normal text-slate-400">
-              {summary.cagr_pct == null ? 'no período' : 'a.a.'}
+              {summary.cagr_pct == null ? 'no período' : <GlossaryTerm term="a.a." />}
             </span>
           </div>
           <div className="mt-0.5 text-[11px] text-slate-300">
-            TIR (a.a.): <span className={`font-semibold ${performanceTone(summary.xirr_pct)}`}>
+            <GlossaryText>TIR (a.a.)</GlossaryText>: <span className={`font-semibold ${performanceTone(summary.xirr_pct)}`}>
               {formatPct(summary.xirr_pct, 2, true)}
             </span>
-            {summary.cagr_pct != null && <> · TWR no período: {formatPct(summary.twr_total_pct, 1, true)}</>}
-            {summary.cagr_pct == null && <div>CAGR não exibido em períodos menores que 30 dias.</div>}
+            {summary.cagr_pct != null && <> · <GlossaryTerm term="TWR" /> no período: {formatPct(summary.twr_total_pct, 1, true)}</>}
+            {summary.cagr_pct == null && <div><GlossaryText>CAGR não exibido em períodos menores que 30 dias.</GlossaryText></div>}
           </div>
         </div>
 
         <div>
-          <div className="text-[11px] font-medium text-slate-400 uppercase">Drawdown Máximo</div>
+          <div className="text-[11px] font-medium text-slate-400 uppercase"><GlossaryTerm term="DD" label="Drawdown Máximo" /></div>
           <div className={`mt-1 text-lg font-bold ${performanceTone(summary.max_drawdown_pct)}`}>
             {formatPct(summary.max_drawdown_pct, 2)}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-400">
-            Vol: {formatPct(summary.volatility_annual_pct, 1)} · {summary.rebalances_count} rebal.
+            Volatilidade anual: {formatPct(summary.volatility_annual_pct, 1)} · {summary.rebalances_count} rebalanceamentos
           </div>
         </div>
       </div>
@@ -322,6 +323,7 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <GlossaryDialog />
             {dataset && (
               <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-300">
                 <Database className="h-3.5 w-3.5 text-emerald-400" />
@@ -339,7 +341,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
               >
                 <AlertCircle className="h-3.5 w-3.5" />
-                {dataset.ebitda_12m_count} arquivos EBITDA 12m detectados
+                {dataset.ebitda_12m_count} arquivos para revisar
               </button>
             )}
 
@@ -386,12 +388,9 @@ export default function App() {
                   const active = form.strategies.includes(s);
                   const isAM = s === 'acquirers_multiple';
                   return (
-                    <button
+                    <div
                       key={s}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleStrategy(s)}
-                      className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
+                      className={`flex items-center rounded-lg border text-xs font-medium transition ${
                         active
                           ? isAM
                             ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
@@ -399,11 +398,18 @@ export default function App() {
                           : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700'
                       }`}
                     >
-                      <span>{STRATEGY_LABELS[s]}</span>
-                      <span className="text-[10px] opacity-80">
-                        {isAM ? 'EBITDA / EV' : 'EY + ROIC'}
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleStrategy(s)}
+                        className="min-w-0 flex-1 self-stretch rounded-lg py-2 pl-3 pr-2 text-left"
+                      >
+                        {STRATEGY_LABELS[s]}
+                      </button>
+                      <span className="shrink-0 pr-3 text-[10px]">
+                        <GlossaryText>{isAM ? 'EBITDA / EV' : 'EY + ROIC'}</GlossaryText>
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -607,9 +613,13 @@ export default function App() {
 
               {showAdvanced && (
                 <div className="mt-3 space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs">
-                  <label className="flex cursor-pointer items-center justify-between">
-                    <span className="text-slate-300">1 ação por empresa (ON/PN/UNIT)</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-300">
+                      <label htmlFor="deduplicate-issuers" className="cursor-pointer">1 ação por empresa</label>{' '}
+                      (<GlossaryText>ON/PN/UNIT</GlossaryText>)
+                    </span>
                     <input
+                      id="deduplicate-issuers"
                       type="checkbox"
                       checked={form.deduplicate_issuers}
                       onChange={(e) =>
@@ -617,11 +627,17 @@ export default function App() {
                       }
                       className="h-4 w-4 accent-emerald-500"
                     />
-                  </label>
+                  </div>
 
-                  <label className="flex cursor-pointer items-center justify-between">
-                    <span className="text-slate-300">Exigir EBITDA &gt; 0</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-300">
+                      <label htmlFor="positive-ebitda" className="cursor-pointer">Exigir</label>{' '}
+                      <GlossaryTerm term="EBITDA" />{' '}
+                      <label htmlFor="positive-ebitda" className="cursor-pointer">positivo</label>
+                    </span>
                     <input
+                      id="positive-ebitda"
+                      aria-label="Exigir EBITDA positivo"
                       type="checkbox"
                       checked={form.require_positive_ebitda}
                       onChange={(e) =>
@@ -629,11 +645,16 @@ export default function App() {
                       }
                       className="h-4 w-4 accent-emerald-500"
                     />
-                  </label>
+                  </div>
 
-                  <label className="flex cursor-pointer items-center justify-between">
-                    <span className="text-slate-300">Ignorar arquivos EBITDA 12m</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-300">
+                      <label htmlFor="exclude-ebitda-12m" className="cursor-pointer">Ignorar arquivos de 12 meses</label>{' '}
+                      (<GlossaryTerm term="EBITDA" />)
+                    </span>
                     <input
+                      id="exclude-ebitda-12m"
+                      aria-label="Ignorar arquivos de EBITDA de 12 meses"
                       type="checkbox"
                       checked={form.exclude_ebitda_12m_files}
                       onChange={(e) =>
@@ -644,12 +665,15 @@ export default function App() {
                       }
                       className="h-4 w-4 accent-emerald-500"
                     />
-                  </label>
+                  </div>
 
                   <div>
-                    <label htmlFor="ebitda-mode" className="block text-[11px] text-slate-400">Cálculo do EBITDA</label>
+                    <div className="text-[11px] text-slate-400">
+                      <label htmlFor="ebitda-mode">Cálculo do</label> <GlossaryTerm term="EBITDA" />
+                    </div>
                     <select
                       id="ebitda-mode"
+                      aria-label="Cálculo do EBITDA"
                       value={form.ebitda_mode}
                       onChange={(e) =>
                         setForm((prev) => ({
@@ -659,7 +683,7 @@ export default function App() {
                       }
                       className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
                     >
-                      <option value="ltm">LTM Anualizado (Soma últimos 4T)</option>
+                      <option value="ltm">Últimos 12 meses (soma de 4 trimestres)</option>
                       <option value="raw">Valor Bruto da Planilha (Trimestral)</option>
                     </select>
                   </div>
@@ -684,8 +708,7 @@ export default function App() {
                       className="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
                     />
                     <p id="reporting-lag-help" className="mt-1 text-[11px] text-slate-400">
-                      O ranking usa EBITDA e ROIC observados até a data do pregão menos esta defasagem.
-                      É uma aproximação: 0 dia não garante que o dado já era público.
+                      <GlossaryText>O ranking usa EBITDA e ROIC observados até a data do pregão menos esta defasagem. É uma aproximação: 0 dia não garante que o dado já era público.</GlossaryText>
                     </p>
                   </div>
 
@@ -739,7 +762,7 @@ export default function App() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:opacity-50"
             >
               <Play className="h-4 w-4 fill-current" />
-              {loadingRun ? 'Simulando...' : 'Executar Backtest'}
+              {loadingRun ? 'Simulando...' : 'Executar simulação histórica'}
             </button>
           </form>
         </aside>
@@ -757,7 +780,9 @@ export default function App() {
             <div className="rounded-xl border border-slate-800 bg-slate-900/75 px-4 py-3 text-xs text-slate-300">
               <p>
                 <strong>Defasagem aplicada aos fundamentos:</strong> {applied.form.reporting_lag_days} dias corridos.
-                {applied.form.reporting_lag_days === 0 && ' Se a base usa datas de referência, o backtest pode usar dados ainda não publicados.'}
+                {applied.form.reporting_lag_days === 0 && (
+                  <> Se a base usa datas de referência, o <GlossaryTerm term="Backtest" label="backtest" /> pode usar dados ainda não publicados.</>
+                )}
               </p>
               {loadingRun && <p role="status" className="mt-1">Executando nova simulação. Os resultados na tela são da simulação anterior.</p>}
               {!busy && dirty && <p role="status" className="mt-1 text-amber-300">Parâmetros alterados. Execute o backtest para aplicar as mudanças aos resultados.</p>}
@@ -823,8 +848,8 @@ export default function App() {
                 <div>
                   <h2 className="text-sm font-semibold text-slate-100">
                     {chartTab === 'equity' && 'Evolução Patrimonial (R$) vs. Capital Aportado'}
-                    {chartTab === 'twr' && 'Rentabilidade Acumulada da Cota (TWR %)'}
-                    {chartTab === 'drawdown' && 'Drawdown Histórico (% abaixo do topo)'}
+                    {chartTab === 'twr' && <GlossaryText>Rentabilidade Acumulada da Cota (TWR %)</GlossaryText>}
+                    {chartTab === 'drawdown' && <><GlossaryTerm term="DD" label="Drawdown" /> Histórico (% abaixo do topo)</>}
                   </h2>
                   <p className="text-xs text-slate-400">
                     {inspectedSubWindow
@@ -860,7 +885,7 @@ export default function App() {
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    Cota TWR (%)
+                    Retorno da cota (%)
                   </button>
                   <button
                     type="button"
@@ -971,7 +996,7 @@ export default function App() {
                         <Line
                           type="monotone"
                           dataKey="acquirers_twr_pct"
-                          name="Acquirer's Multiple (TWR %)"
+                          name="Acquirer's Multiple"
                           stroke="#10b981"
                           dot={false}
                           strokeWidth={2}
@@ -981,7 +1006,7 @@ export default function App() {
                         <Line
                           type="monotone"
                           dataKey="magic_twr_pct"
-                          name="Magic Formula (TWR %)"
+                          name="Magic Formula"
                           stroke="#38bdf8"
                           dot={false}
                           strokeWidth={2}

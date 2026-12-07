@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { formatBRL, formatBRLCompact, formatDateBR, formatPct, performanceTone } from '../formatters';
 import { MultiWindowResponse, RollingSubWindow, WindowComparisonEntry } from '../types';
+import { GlossaryTerm, GlossaryText } from './Glossary';
 
 interface Props {
   data: MultiWindowResponse | null;
@@ -83,7 +84,7 @@ export function MultiWindowPanel({
     const am = w.aggregates.acquirers_multiple;
     const mf = w.aggregates.magic_formula;
     return {
-      label: `${w.window_years}A`,
+      label: `${w.window_years} ${w.window_years === 1 ? 'ano' : 'anos'}`,
       years: w.window_years,
       windowCount: w.window_count,
       am_cagr: am?.mean_cagr_pct ?? null,
@@ -107,10 +108,10 @@ export function MultiWindowPanel({
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
             <h3 className="mb-1 text-sm font-semibold text-slate-200">
-              CAGR Médio nas Janelas Móveis Anuais (% a.a.)
+              <GlossaryText>CAGR Médio nas Janelas Móveis Anuais (% a.a.)</GlossaryText>
             </h3>
             <p className="mb-4 text-xs text-slate-400">
-              Rentabilidade anualizada média da cota (TWR) em todas as janelas móveis de cada prazo
+              <GlossaryText>Rentabilidade anualizada média da cota (TWR) em todas as janelas móveis de cada prazo</GlossaryText>
             </p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -136,7 +137,7 @@ export function MultiWindowPanel({
                   {hasAM && (
                     <Bar
                       dataKey="am_cagr"
-                      name="Acquirer's Multiple (CAGR Médio)"
+                      name="Acquirer's Multiple"
                       fill="#10b981"
                       radius={[4, 4, 0, 0]}
                     />
@@ -144,7 +145,7 @@ export function MultiWindowPanel({
                   {hasMF && (
                     <Bar
                       dataKey="mf_cagr"
-                      name="Magic Formula (CAGR Médio)"
+                      name="Magic Formula"
                       fill="#38bdf8"
                       radius={[4, 4, 0, 0]}
                     />
@@ -244,18 +245,18 @@ export function MultiWindowPanel({
                 <th className="px-4 py-3 text-right">Aportado Médio</th>
                 {hasAM && (
                   <>
-                    <th className="px-4 py-3 text-right text-emerald-400">Patrimônio Médio AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">CAGR Médio / Med. AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">Faixa CAGR AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">Consistência &amp; Risco AM</th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>Patrimônio Médio AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>CAGR Médio / Mediana AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>Faixa CAGR AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>Consistência e Risco AM</GlossaryText></th>
                   </>
                 )}
                 {hasMF && (
                   <>
-                    <th className="px-4 py-3 text-right text-sky-400">Patrimônio Médio MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">CAGR Médio / Med. MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">Faixa CAGR MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">Consistência &amp; Risco MF</th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>Patrimônio Médio MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>CAGR Médio / Mediana MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>Faixa CAGR MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>Consistência e Risco MF</GlossaryText></th>
                   </>
                 )}
               </tr>
@@ -391,7 +392,7 @@ export function MultiWindowPanel({
                             {formatBRL(am?.mean_final_equity)}
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            Med: {formatBRLCompact(am?.median_final_equity)}
+                            Mediana: {formatBRLCompact(am?.median_final_equity)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -401,7 +402,7 @@ export function MultiWindowPanel({
                             {formatPct(am?.mean_cagr_pct, 2, true)}
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            Med: {formatPct(am?.median_cagr_pct, 2, true)}
+                            Mediana: {formatPct(am?.median_cagr_pct, 2, true)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -417,16 +418,16 @@ export function MultiWindowPanel({
                             </span>
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            TIR média: <span className={performanceTone(am?.mean_xirr_pct, 1)}>{formatPct(am?.mean_xirr_pct, 1, true)}</span>
+                            <GlossaryTerm term="TIR" /> média: <span className={performanceTone(am?.mean_xirr_pct, 1)}>{formatPct(am?.mean_xirr_pct, 1, true)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="font-medium text-slate-200">
-                            {formatPct(am?.win_rate_pct, 0)} pos. ({am?.positive_cagr_count}/
+                            {formatPct(am?.win_rate_pct, 0)} positivas ({am?.positive_cagr_count}/
                             {am?.window_count})
                           </div>
                           <div className={`mt-0.5 text-[10px] ${performanceTone(am?.worst_max_drawdown_pct, 1)}`}>
-                            Pior DD: {formatPct(am?.worst_max_drawdown_pct, 1)}
+                            Pior <GlossaryTerm term="DD" />: {formatPct(am?.worst_max_drawdown_pct, 1)}
                           </div>
                         </td>
                       </>
@@ -439,7 +440,7 @@ export function MultiWindowPanel({
                             {formatBRL(mf?.mean_final_equity)}
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            Med: {formatBRLCompact(mf?.median_final_equity)}
+                            Mediana: {formatBRLCompact(mf?.median_final_equity)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -449,7 +450,7 @@ export function MultiWindowPanel({
                             {formatPct(mf?.mean_cagr_pct, 2, true)}
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            Med: {formatPct(mf?.median_cagr_pct, 2, true)}
+                            Mediana: {formatPct(mf?.median_cagr_pct, 2, true)}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -465,16 +466,16 @@ export function MultiWindowPanel({
                             </span>
                           </div>
                           <div className="mt-0.5 text-[10px] text-slate-400">
-                            TIR média: <span className={performanceTone(mf?.mean_xirr_pct, 1)}>{formatPct(mf?.mean_xirr_pct, 1, true)}</span>
+                            <GlossaryTerm term="TIR" /> média: <span className={performanceTone(mf?.mean_xirr_pct, 1)}>{formatPct(mf?.mean_xirr_pct, 1, true)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="font-medium text-slate-200">
-                            {formatPct(mf?.win_rate_pct, 0)} pos. ({mf?.positive_cagr_count}/
+                            {formatPct(mf?.win_rate_pct, 0)} positivas ({mf?.positive_cagr_count}/
                             {mf?.window_count})
                           </div>
                           <div className={`mt-0.5 text-[10px] ${performanceTone(mf?.worst_max_drawdown_pct, 1)}`}>
-                            Pior DD: {formatPct(mf?.worst_max_drawdown_pct, 1)}
+                            Pior <GlossaryTerm term="DD" />: {formatPct(mf?.worst_max_drawdown_pct, 1)}
                           </div>
                         </td>
                       </>
@@ -544,7 +545,7 @@ export function MultiWindowPanel({
                               : 'text-slate-300 hover:bg-slate-800'
                         }`}
                       >
-                        {hw.window_years}A ({hw.window_count})
+                        {hw.window_years} {hw.window_years === 1 ? 'ano' : 'anos'} ({hw.window_count})
                       </button>
                     );
                   })}
@@ -677,9 +678,9 @@ function RollingHorizonDetailContent({
                   key={rw.index}
                   className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-200 ring-1 ring-amber-500/30"
                 >
-                  {rw.label}: {sAm > 0 ? `AM ${sAm}x` : ''}
+                  {rw.label}: {sAm > 0 && <><GlossaryTerm term="AM" /> {sAm}x</>}
                   {sAm > 0 && sMf > 0 ? ' · ' : ''}
-                  {sMf > 0 ? `MF ${sMf}x` : ''}
+                  {sMf > 0 && <><GlossaryTerm term="MF" /> {sMf}x</>}
                 </span>
               );
             })}
@@ -694,7 +695,7 @@ function RollingHorizonDetailContent({
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase">
             <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-            <span>CAGR Médio / Mediano</span>
+            <span><GlossaryText>CAGR Médio / Mediano</GlossaryText></span>
           </div>
           {amAgg && (
             <div className="mt-2 flex items-baseline justify-between">
@@ -702,7 +703,7 @@ function RollingHorizonDetailContent({
               <span className={`text-sm font-bold ${performanceTone(amAgg.mean_cagr_pct)}`}>
                 {formatPct(amAgg.mean_cagr_pct, 2, true)}{' '}
                 <span className="text-[11px] font-normal text-slate-400">
-                  (Med {formatPct(amAgg.median_cagr_pct, 1, true)})
+                  (mediana: {formatPct(amAgg.median_cagr_pct, 1, true)})
                 </span>
               </span>
             </div>
@@ -713,7 +714,7 @@ function RollingHorizonDetailContent({
               <span className={`text-sm font-bold ${performanceTone(mfAgg.mean_cagr_pct)}`}>
                 {formatPct(mfAgg.mean_cagr_pct, 2, true)}{' '}
                 <span className="text-[11px] font-normal text-slate-400">
-                  (Med {formatPct(mfAgg.median_cagr_pct, 1, true)})
+                  (mediana: {formatPct(mfAgg.median_cagr_pct, 1, true)})
                 </span>
               </span>
             </div>
@@ -723,11 +724,11 @@ function RollingHorizonDetailContent({
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase">
             <Award className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Melhor Janela de {entry.window_years}A</span>
+            <span>Melhor Janela de {entry.window_years} {entry.window_years === 1 ? 'ano' : 'anos'}</span>
           </div>
           {amAgg && (
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-xs text-slate-400">AM ({amAgg.best_window_label}):</span>
+              <span className="text-xs text-slate-400"><GlossaryTerm term="AM" /> ({amAgg.best_window_label}):</span>
               <span className={`text-sm font-bold ${performanceTone(amAgg.max_cagr_pct)}`}>
                 {formatPct(amAgg.max_cagr_pct, 2, true)}
               </span>
@@ -735,7 +736,7 @@ function RollingHorizonDetailContent({
           )}
           {mfAgg && (
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-xs text-slate-400">MF ({mfAgg.best_window_label}):</span>
+              <span className="text-xs text-slate-400"><GlossaryTerm term="MF" /> ({mfAgg.best_window_label}):</span>
               <span className={`text-sm font-bold ${performanceTone(mfAgg.max_cagr_pct)}`}>
                 {formatPct(mfAgg.max_cagr_pct, 2, true)}
               </span>
@@ -746,11 +747,11 @@ function RollingHorizonDetailContent({
         <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase">
             <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
-            <span>Pior Janela de {entry.window_years}A</span>
+            <span>Pior Janela de {entry.window_years} {entry.window_years === 1 ? 'ano' : 'anos'}</span>
           </div>
           {amAgg && (
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-xs text-slate-400">AM ({amAgg.worst_window_label}):</span>
+              <span className="text-xs text-slate-400"><GlossaryTerm term="AM" /> ({amAgg.worst_window_label}):</span>
               <span
                 className={`text-sm font-bold ${performanceTone(amAgg.min_cagr_pct)}`}
               >
@@ -760,7 +761,7 @@ function RollingHorizonDetailContent({
           )}
           {mfAgg && (
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-xs text-slate-400">MF ({mfAgg.worst_window_label}):</span>
+              <span className="text-xs text-slate-400"><GlossaryTerm term="MF" /> ({mfAgg.worst_window_label}):</span>
               <span
                 className={`text-sm font-bold ${performanceTone(mfAgg.min_cagr_pct)}`}
               >
@@ -774,7 +775,7 @@ function RollingHorizonDetailContent({
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 uppercase">
             <LineChartIcon className="h-3.5 w-3.5 text-amber-400" />
             <span>
-              {hasAM && hasMF ? 'Disputa Direta (AM vs. MF)' : 'Taxa de Janelas Positivas'}
+              {hasAM && hasMF ? <GlossaryText>Disputa Direta (AM vs. MF)</GlossaryText> : 'Taxa de Janelas Positivas'}
             </span>
           </div>
           {hasAM && hasMF && amAgg && mfAgg ? (
@@ -800,8 +801,7 @@ function RollingHorizonDetailContent({
                 {formatPct(primaryAgg.win_rate_pct, 1)} positivas
               </div>
               <div className="text-xs text-slate-400">
-                {primaryAgg.positive_cagr_count} de {primaryAgg.window_count} janelas com CAGR &gt;
-                0%
+                {primaryAgg.positive_cagr_count} de {primaryAgg.window_count} janelas com <GlossaryTerm term="CAGR" /> &gt; 0%
               </div>
             </div>
           ) : null}
@@ -814,9 +814,9 @@ function RollingHorizonDetailContent({
           <div>
             <h4 className="text-sm font-semibold text-slate-100">
               {chartMode === 'cagr'
-                ? `CAGR (% a.a.) em Cada Janela Móvel de ${entry.window_years} ${
+                ? <GlossaryText>{`CAGR (% a.a.) em Cada Janela Móvel de ${entry.window_years} ${
                     entry.window_years === 1 ? 'Ano' : 'Anos'
-                  }`
+                  }`}</GlossaryText>
                 : `Patrimônio Final Acumulado (R$) em Cada Janela de ${entry.window_years} ${
                     entry.window_years === 1 ? 'Ano' : 'Anos'
                   }`}
@@ -836,7 +836,7 @@ function RollingHorizonDetailContent({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              CAGR (% a.a.)
+              Retorno anualizado (%)
             </button>
             <button
               type="button"
@@ -898,11 +898,7 @@ function RollingHorizonDetailContent({
               {hasAM && (
                 <Bar
                   dataKey={chartMode === 'cagr' ? 'am_cagr' : 'am_equity'}
-                  name={
-                    chartMode === 'cagr'
-                      ? "Acquirer's Multiple (CAGR)"
-                      : "Patrimônio Acquirer's"
-                  }
+                  name={chartMode === 'cagr' ? "Acquirer's Multiple" : "Patrimônio Acquirer's"}
                   fill="#10b981"
                   radius={[3, 3, 0, 0]}
                 />
@@ -910,7 +906,7 @@ function RollingHorizonDetailContent({
               {hasMF && (
                 <Bar
                   dataKey={chartMode === 'cagr' ? 'mf_cagr' : 'mf_equity'}
-                  name={chartMode === 'cagr' ? 'Magic Formula (CAGR)' : 'Patrimônio Magic Formula'}
+                  name={chartMode === 'cagr' ? 'Magic Formula' : 'Patrimônio Magic Formula'}
                   fill="#38bdf8"
                   radius={[3, 3, 0, 0]}
                 />
@@ -943,18 +939,18 @@ function RollingHorizonDetailContent({
                 <th className="px-4 py-3 text-right">Total Aportado</th>
                 {hasAM && (
                   <>
-                    <th className="px-4 py-3 text-right text-emerald-400">Patrimônio AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">CAGR AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">TIR AM</th>
-                    <th className="px-4 py-3 text-right text-emerald-400">Max DD AM</th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>Patrimônio AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>CAGR AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>TIR AM</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-emerald-400"><GlossaryText>DD máximo AM</GlossaryText></th>
                   </>
                 )}
                 {hasMF && (
                   <>
-                    <th className="px-4 py-3 text-right text-sky-400">Patrimônio MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">CAGR MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">TIR MF</th>
-                    <th className="px-4 py-3 text-right text-sky-400">Max DD MF</th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>Patrimônio MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>CAGR MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>TIR MF</GlossaryText></th>
+                    <th className="px-4 py-3 text-right text-sky-400"><GlossaryText>DD máximo MF</GlossaryText></th>
                   </>
                 )}
                 {hasAM && hasMF && <th className="px-4 py-3 text-center">Vencedora</th>}
@@ -975,13 +971,13 @@ function RollingHorizonDetailContent({
                   if (gap > 0) {
                     winnerBadge = (
                       <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        AM +{gap.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} p.p.
+                        <GlossaryTerm term="AM" /> +{gap.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} <GlossaryTerm term="p.p." />
                       </span>
                     );
                   } else if (gap < 0) {
                     winnerBadge = (
                       <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                        MF +{(-gap).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} p.p.
+                        <GlossaryTerm term="MF" /> +{(-gap).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} <GlossaryTerm term="p.p." />
                       </span>
                     );
                   } else {

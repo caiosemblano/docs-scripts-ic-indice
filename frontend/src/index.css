@@ -14,3 +14,37 @@
 .recharts-legend-wrapper {
   max-width: calc(100% - 10px);
 }
+
+.glossary-term {
+  display: inline;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+.glossary-term:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
+.glossary-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #475569;
+  border-radius: 0.5rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  font: normal 0.8125rem/1.45 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: 0 8px 24px #020617aa;
+}

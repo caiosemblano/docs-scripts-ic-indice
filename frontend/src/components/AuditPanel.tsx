@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, Download, FileWarning, Terminal } from 'lucide-react';
 import { fetchDatasetAudit } from '../api';
 import { AuditRecord, DatasetAuditResponse } from '../types';
+import { GlossaryTerm, GlossaryText } from './Glossary';
 
 export function AuditPanel() {
   const [audit, setAudit] = useState<DatasetAuditResponse | null>(null);
@@ -60,13 +61,13 @@ export function AuditPanel() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Válidos (EBITDA 3 meses)</span>
+            <span><GlossaryText>Válidos (EBITDA de 3 meses)</GlossaryText></span>
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="mt-2 text-2xl font-bold text-emerald-400">
             {audit.summary.valid_3m_count.toLocaleString('pt-BR')}
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Convertidos automaticamente para LTM (4T)</p>
+          <p className="mt-1 text-[11px] text-slate-400"><GlossaryText>Convertidos automaticamente para LTM</GlossaryText> (4 trimestres)</p>
         </div>
 
         <button
@@ -79,7 +80,7 @@ export function AuditPanel() {
           }`}
         >
           <div className="flex items-center justify-between text-xs text-amber-300">
-            <span>EBITDA de 12 meses</span>
+            <span>Dados de 12 meses</span>
             <AlertTriangle className="h-4 w-4 text-amber-400" />
           </div>
           <div className="mt-2 text-2xl font-bold text-amber-300">
@@ -136,20 +137,23 @@ export function AuditPanel() {
           </div>
         </div>
 
-        <a
-          href="/api/dataset/audit/reexport-csv"
-          className="inline-flex items-center gap-2 rounded-lg bg-amber-500/20 px-4 py-2 text-xs font-semibold text-amber-200 ring-1 ring-amber-500/40 transition hover:bg-amber-500/30"
-        >
-          <Download className="h-4 w-4" />
-          Baixar CSV ({audit.summary.ebitda_12m_count} Tickers EBITDA 12m)
-        </a>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <a
+            href="/api/dataset/audit/reexport-csv"
+            className="inline-flex items-center gap-2 rounded-lg bg-amber-500/20 px-4 py-2 font-semibold text-amber-200 ring-1 ring-amber-500/40 transition hover:bg-amber-500/30"
+          >
+            <Download className="h-4 w-4" />
+            Baixar lista ({audit.summary.ebitda_12m_count} ativos)
+          </a>
+          Formato: <GlossaryTerm term="CSV" />
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <h3 className="text-sm font-semibold text-slate-100">
             {filterCategory === 'ebitda_12m' &&
-              `Arquivos com EBITDA de 12 meses (${filtered.length})`}
+              <>Arquivos com <GlossaryTerm term="EBITDA" /> de 12 meses ({filtered.length})</>}
             {filterCategory === 'duplicate' && `Arquivos Duplicados (${filtered.length})`}
             {filterCategory === 'invalid' && `Arquivos Inválidos (${filtered.length})`}
           </h3>
@@ -166,7 +170,7 @@ export function AuditPanel() {
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 border-b border-slate-800 bg-slate-950 text-slate-400 uppercase">
               <tr>
-                <th className="px-4 py-3">Ticker</th>
+                <th className="px-4 py-3"><GlossaryTerm term="Ticker" /></th>
                 <th className="px-4 py-3">Empresa</th>
                 <th className="px-4 py-3">Arquivo</th>
                 <th className="px-4 py-3">Diagnóstico</th>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Briefcase, Calendar } from 'lucide-react';
 import { formatBRL, formatDateBR, formatNumber, formatPct, STRATEGY_LABELS } from '../formatters';
 import { StrategyName, StrategyResult } from '../types';
+import { GlossaryTerm, GlossaryText } from './Glossary';
 
 interface Props {
   results: Record<string, StrategyResult>;
@@ -150,22 +151,22 @@ export function PortfolioInspector({ results }: Props) {
             <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400 uppercase">
               <tr>
                 <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Ticker</th>
+                <th className="px-4 py-3"><GlossaryTerm term="Ticker" /></th>
                 <th className="px-4 py-3">Empresa</th>
                 <th className="px-4 py-3 text-right">Peso</th>
-                <th className="px-4 py-3 text-right">Preço Ajust.</th>
-                <th className="px-4 py-3 text-right">EBITDA / EV (EY)</th>
-                <th className="px-4 py-3 text-right">EV / EBITDA</th>
-                <th className="px-4 py-3 text-right">ROIC (12m)</th>
+                <th className="px-4 py-3 text-right">Preço ajustado</th>
+                <th className="px-4 py-3 text-right"><GlossaryText>EBITDA / EV (EY)</GlossaryText></th>
+                <th className="px-4 py-3 text-right"><GlossaryText>EV / EBITDA</GlossaryText></th>
+                <th className="px-4 py-3 text-right"><GlossaryText>ROIC</GlossaryText> (12 meses)</th>
                 {isMagicFormula && (
                   <>
-                    <th className="px-4 py-3 text-right">Rank EY</th>
-                    <th className="px-4 py-3 text-right">Rank ROIC</th>
+                    <th className="px-4 py-3 text-right"><GlossaryText>Posição no EY</GlossaryText></th>
+                    <th className="px-4 py-3 text-right"><GlossaryText>Posição no ROIC</GlossaryText></th>
                     <th className="px-4 py-3 text-right">Nota (Soma)</th>
                   </>
                 )}
-                <th className="px-4 py-3 text-right">EBITDA (mil)</th>
-                <th className="px-4 py-3 text-right">EV (mil)</th>
+                <th className="px-4 py-3 text-right"><GlossaryText>EBITDA (mil)</GlossaryText></th>
+                <th className="px-4 py-3 text-right"><GlossaryText>EV (mil)</GlossaryText></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
